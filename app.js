@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '1.2';
+const VERSION = '1.3';
 const STORE_KEY = 'wt-data-v1';
 const DAY = 86400000;
 const GROUPS = ['Brust', 'Rücken', 'Beine', 'Schultern', 'Arme', 'Core', 'Sonstige'];
@@ -49,9 +49,10 @@ const DEFAULT_EXERCISES = [
 const DEFAULT_TEMPLATES = [
   ['Brust', ['Schrägbankdrücken 30°', 'Bankdrücken', 'Kabel-Flys', 'Dips'], 2],
   ['Rücken', ['Klimmzüge', 'Brustgestütztes Rudern', 'Latzug', 'Kabel-Pullover', 'Reverse Flys'], 3],
+  ['Beine', ['Rumänisches Kreuzheben', 'Beinpresse', 'Beinbeuger', 'Beinstrecker', 'Wadenheben'], 4],
   ['Bauch/Core', ['Beinheben hängend', 'Crunches am Kabel', 'Ab-Wheel-Rollout', 'Pallof Press'], 2],
 ];
-const DATA_VERSION = 3;
+const DATA_VERSION = 4;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const newExercise = ([name, group, repMin, repMax]) => ({ id: uid(), name, group, repMin, repMax });
@@ -84,14 +85,14 @@ function migrate() {
     db.exercises.forEach(ex => { if (!ex.archived && RENAMED_V2[ex.name]) ex.name = RENAMED_V2[ex.name]; });
     db.templates = [];
   }
-  for (const def of DEFAULT_EXERCISES) {
-    if (!db.exercises.some(e => e.name === def[0] && !e.archived)) db.exercises.push(newExercise(def));
-  }
   DEFAULT_TEMPLATES.forEach((t, i) => {
     if (t[2] <= v) return;
     for (const name of t[1]) {
-      const [, group, repMin, repMax] = DEFAULT_EXERCISES.find(d => d[0] === name);
-      Object.assign(db.exercises.find(e => e.name === name && !e.archived), { group, repMin, repMax });
+      const def = DEFAULT_EXERCISES.find(d => d[0] === name);
+      const ex = db.exercises.find(e => e.name === name && !e.archived);
+      // Nur fehlende Übungen der neuen Vorlage ergänzen: gelöschte bleiben weg, eigene Wdh-Bereiche erhalten
+      if (!ex) db.exercises.push(newExercise(def));
+      else if (v < 2 && t[2] === 2) Object.assign(ex, { group: def[1], repMin: def[2], repMax: def[3] });
     }
     db.templates.splice(Math.min(i, db.templates.length), 0, newTemplate(db.exercises, t));
   });
